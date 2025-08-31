@@ -1,0 +1,1249 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>ORDERPILOT — автоматизация заказов</title>
+
+  <!-- Fonts -->
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@300;400;600;700;800&family=Playfair+Display:wght@600;700;800&display=swap" rel="stylesheet">
+
+  <!-- GSAP (for subtle animations) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.11.5/gsap.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.11.5/ScrollTrigger.min.js"></script>
+
+  <style>
+    :root{
+      --bg-1:#0b0705; --bg-2:#120b09;
+      --cream:#fff6ec; --muted:#d7c8b6;
+      --accent:#c5542b; --accent-2:#e09a46;
+      --radius:14px; --card-shadow:0 28px 80px rgba(6,4,3,0.5);
+      --maxWidth:1280px;
+      --h1: clamp(40px, 6.2vw, 72px);
+      --h2: clamp(20px, 3vw, 30px);
+      --lead: clamp(16px, 2vw, 18px);
+      --body: 16px;
+      --transition: 0.34s cubic-bezier(.2,.9,.28,1);
+    }
+
+    *{box-sizing:border-box}
+    html,body{height:100%}
+    body{
+      margin:0;font-family: "Manrope", system-ui, -apple-system, "Segoe UI", Roboto, Arial;
+      background:
+        radial-gradient(1200px 600px at 10% 10%, rgba(197,84,43,0.06), transparent 18%),
+        linear-gradient(180deg, var(--bg-1) 0%, var(--bg-2) 100%);
+      background-repeat:no-repeat;background-attachment:fixed;
+      color:var(--cream);
+      -webkit-font-smoothing:antialiased; -moz-osx-font-smoothing:grayscale;
+      line-height:1.6; font-size:var(--body); letter-spacing:0.01em;
+    }
+    a{color:inherit;text-decoration:none}
+    img{max-width:100%;display:block}
+
+    /* Hidden SVG sprite */
+    svg#icons{position:absolute;width:0;height:0;overflow:hidden;left:-9999px;top:-9999px}
+
+    /* Orbs decoration */
+    .decor-wrap{position:fixed;inset:0;pointer-events:none;z-index:0;overflow:hidden}
+    .orb{position:absolute;border-radius:50%;filter:blur(60px);opacity:.035;mix-blend-mode:screen;will-change:transform}
+    .orb.one{width:760px;height:760px;left:-200px;top:-200px;background:linear-gradient(135deg,#c5542b,#e09a46)}
+    .orb.two{width:520px;height:520px;right:-160px;bottom:-180px;background:linear-gradient(135deg,#e09a46,#8a4020)}
+    .orb.three{width:300px;height:300px;left:10%;bottom:6%;background:linear-gradient(135deg,#8a4020,#c5542b);opacity:.04}
+
+    main{position:relative;z-index:2;max-width:var(--maxWidth);margin:0 auto;padding:28px}
+
+    /* HERO */
+    .panel.center.hero{position:relative;z-index:2;display:flex;align-items:center;justify-content:center;min-height:62vh;padding:26px 0 40px;text-align:left;overflow:visible}
+    .hero-inner{max-width:var(--maxWidth);padding:12px;position:relative;z-index:3;width:100%}
+    .hero-grid{display:grid;grid-template-columns: 1fr 480px;gap:28px;align-items:center}
+    @media (max-width:1100px){ .hero-grid{grid-template-columns:1fr} }
+
+    h1{margin:0 0 12px;font-family:"Playfair Display",serif;font-weight:700;font-size:var(--h1);line-height:1.02;color:var(--cream);letter-spacing:-0.02em}
+    .company-name{color:var(--accent);font-weight:800}
+    .strap{color:var(--muted);font-size:var(--lead);max-width:58ch;line-height:1.55;margin-bottom:12px;font-family:"Manrope",sans-serif}
+    .underline{height:8px;border-radius:999px;margin-top:14px;background:linear-gradient(90deg, transparent, rgba(224,154,70,0.16), transparent);width:220px;opacity:.9;filter:blur(6px)}
+
+    .hero-ctas{display:flex;gap:14px;align-items:center;margin-top:18px}
+    .btn{display:inline-flex;align-items:center;gap:14px;padding:16px 28px;border-radius:14px;font-weight:800;border:none;cursor:pointer;font-size:16px;transition: transform var(--transition), box-shadow var(--transition), filter .22s}
+    .btn.primary{background:linear-gradient(90deg,var(--accent),var(--accent-2));color:#2b1206;box-shadow:0 30px 90px rgba(197,84,43,0.12)}
+    .btn.ghost{background:transparent;border:1px solid rgba(255,255,255,0.06);color:var(--cream)}
+    .btn svg.icon{width:18px;height:18px;opacity:0.98}
+
+    /* top actions (no profile now) */
+    .hero-top-actions{
+      position:absolute; top:16px; right:18px; display:flex; gap:10px; z-index:5;
+    }
+    .hero-top-actions .btn { padding:10px 14px; font-size:14px; border-radius:10px; }
+    .hero-top-actions .btn.alt { background:transparent; border:1px solid rgba(255,255,255,0.06); color:var(--cream); }
+
+    /* mockup */
+    .mockup-wrap{position:relative;width:100%;height:300px;display:flex;align-items:center;justify-content:center;pointer-events:none}
+    @media (max-width:1100px){ .mockup-wrap{height:260px;margin-top:18px} }
+    .mock-stack{position:relative;width:480px;height:260px;transform-style:preserve-3d;transition:transform .28s ease;will-change:transform}
+    .mock-card{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:460px;height:230px;border-radius:14px;padding:14px;background:linear-gradient(180deg, rgba(255,255,255,0.012), rgba(255,255,255,0.006));box-shadow:var(--card-shadow);border:1px solid rgba(255,255,255,0.03);backdrop-filter:blur(6px);color:var(--cream);overflow:hidden;display:flex;flex-direction:column;gap:8px;pointer-events:auto;opacity:0;transform-origin:center;}
+    .mock-top{display:flex;justify-content:space-between;align-items:center;gap:8px;font-weight:700;color:var(--muted);font-size:13px}
+    .mock-status{font-weight:700;font-size:12px;padding:6px 8px;border-radius:10px;background:linear-gradient(90deg,var(--accent),var(--accent-2));color:#2b1206}
+    .mock-lines{display:flex;flex-direction:column;gap:8px;margin-top:12px;font-size:15px;color:var(--muted)}
+    .dot{width:8px;height:8px;border-radius:50%;background:linear-gradient(90deg,var(--accent),var(--accent-2));box-shadow:0 6px 14px rgba(0,0,0,0.35)}
+
+    /* SECTION content (features) */
+    .section.content{width:100%;display:flex;min-height:100vh;padding:38px 0 120px;gap:36px;align-items:flex-start;position:relative}
+    .column{flex:1 0 50%}
+    .column.left{display:flex;flex-direction:column;gap:34px;align-items:center;padding-right:12px;z-index:2}
+    .column.right{display:none}
+
+    .card{width:100%;max-width:1100px;background:linear-gradient(180deg, rgba(255,255,255,0.012), rgba(255,255,255,0.006));border-radius:16px;padding:30px;box-shadow:var(--card-shadow);border:1px solid rgba(255,255,255,0.03);display:grid;grid-template-columns:1fr 360px;gap:26px;align-items:start;transition:transform var(--transition), box-shadow var(--transition);overflow:visible;position:relative}
+    @media (max-width:1100px){ .card{grid-template-columns:1fr 300px} }
+    @media (max-width:980px){ .card{grid-template-columns:1fr; padding:20px } }
+
+    @media (hover: hover) and (pointer: fine) {
+      .card:hover, .card:focus-within {
+        transform: translateY(-8px) scale(1.02);
+        box-shadow: 0 50px 160px rgba(20,10,6,0.55);
+      }
+    }
+
+    .card .left-main{display:flex;flex-direction:column;gap:12px}
+    .card .kicker{font-family:"Playfair Display",serif;color:var(--accent);padding:8px 12px;border-radius:10px;font-weight:700;font-size:14px;background:rgba(224,154,70,0.04);letter-spacing:0.02em;display:inline-block}
+    .card h2{margin:0;font-family:"Playfair Display",serif;font-size:var(--h2);color:var(--cream);font-weight:700}
+    .card p{margin:0;color:var(--muted);font-size:17px;max-width:760px;font-family:"Manrope",sans-serif}
+    .card ul{margin:12px 0 0 20px;color:var(--muted);font-size:15px}
+    .cta-small{margin-top:12px;background:transparent;border:1px solid rgba(255,255,255,0.04);color:var(--cream);padding:10px 14px;border-radius:10px;cursor:pointer;font-weight:800;display:inline-flex;align-items:center;gap:10px;transition: transform var(--transition), box-shadow var(--transition)}
+    .lead-icon{width:56px;height:56px;border-radius:12px;background:rgba(255,255,255,0.02);display:flex;align-items:center;justify-content:center;margin-right:14px;flex-shrink:0;cursor:pointer;transition:transform var(--transition)}
+    .lead-icon svg{width:26px;height:26px;display:block}
+
+    .info-mini{border-radius:12px;padding:18px;color:var(--cream);text-align:center;transition: transform var(--transition), filter var(--transition), box-shadow var(--transition), opacity var(--transition);filter:brightness(0.98);background-size:220% 220%;box-shadow: inset 0 -8px 28px rgba(0,0,0,0.45);min-height:200px;display:flex;flex-direction:column;justify-content:center;align-items:center;overflow:hidden;position:relative}
+    .info-mini .icon-wrap{width:88px;height:88px;border-radius:14px;background:rgba(255,255,255,0.03);display:flex;align-items:center;justify-content:center;margin-bottom:12px;flex-shrink:0}
+    .info-mini .icon-wrap svg{width:44px;height:44px}
+    .info-mini .num{font-family:"Playfair Display",serif;font-size:36px;line-height:1;margin-bottom:6px;font-weight:700}
+    .info-mini .meta{font-size:15px;margin-top:6px;color:rgba(255,255,255,0.98);font-weight:800}
+    .info-mini .desc{margin-top:10px;color:rgba(255,255,255,0.94);font-size:14px;line-height:1.45;max-width:320px;font-family:"Manrope",sans-serif}
+    .info-mini .mini-cta{margin-top:16px;padding:10px 12px;border-radius:10px;border:1px solid rgba(255,255,255,0.06);background:rgba(255,255,255,0.02);cursor:pointer;font-weight:800;display:inline-flex;align-items:center;gap:10px;font-size:14px;transition: transform var(--transition), box-shadow var(--transition)}
+
+    .info-mini.above{filter:brightness(1.00); transform: translateY(-6px); }
+    .info-mini.active{filter:brightness(1.08); transform: translateY(-12px); box-shadow:0 28px 120px rgba(204,100,50,0.09); z-index:6}
+    .info-mini.below{filter:brightness(.48); transform: translateY(0); opacity:0.96}
+
+    .g-blue{background:linear-gradient(135deg,#8a4020,#e09a46);color:#fff6ec}
+    .g-green{background:linear-gradient(135deg,#b05a34,#e9a86a);color:#2b1206}
+    .g-purple{background:linear-gradient(135deg,#8c4a33,#cf7a49);color:#fff6ec}
+    .g-orange{background:linear-gradient(135deg,#d96a2f,#ffb86b);color:#2b1206}
+    .g-rose{background:linear-gradient(135deg,#b84a3a,#ff8a4b);color:#fff6ec}
+
+    .result{margin-top:10px;display:flex;gap:12px;align-items:center;font-weight:700;color:var(--cream)}
+    .result .tick{width:22px;height:22px;border-radius:6px;background:linear-gradient(90deg,var(--accent),var(--accent-2));display:inline-flex;align-items:center;justify-content:center;color:#2b1206;font-size:13px}
+    .result .value{color:#fff4e8;font-size:15px}
+
+    /* testimonials */
+    .testimonials{max-width:var(--maxWidth);margin:28px auto 16px;padding:0 20px;display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+    @media (max-width:1100px){ .testimonials{grid-template-columns:repeat(2,1fr)} }
+    @media (max-width:720px){ .testimonials{grid-template-columns:1fr} }
+    .test{background:linear-gradient(180deg, rgba(255,255,255,0.01), rgba(255,255,255,0.006));padding:18px;border-radius:12px;border:1px solid rgba(255,255,255,0.03);color:var(--muted);font-size:15px;position:relative}
+    .test p{margin:0;line-height:1.6;color:var(--cream);font-family:"Manrope",sans-serif}
+    .test .by{margin-top:12px;font-weight:700;color:var(--accent);font-size:13px}
+    .stars{display:flex;gap:8px;margin-top:10px}
+    .star{width:22px;height:22px;display:inline-grid;place-items:center;background:linear-gradient(90deg,var(--accent),var(--accent-2));border-radius:6px;color:#2c0b00;font-weight:900;font-size:12px;box-shadow:0 6px 18px rgba(217,106,47,0.06)}
+
+    /* start-work */
+    .start-work-wrap{max-width:var(--maxWidth);margin:44px auto 48px;padding:18px;display:flex;justify-content:center;z-index:2}
+    .start-work{width:100%;max-width:1100px;background: linear-gradient(180deg, rgba(12,8,7,0.74), rgba(14,10,9,0.58));border-radius:12px;padding:24px;border:1px solid rgba(255,255,255,0.03);box-shadow:0 26px 90px rgba(6,4,3,0.62);display:flex;gap:20px;align-items:flex-start;flex-wrap:wrap}
+    label.input-label{font-size:13px;color:var(--muted);font-weight:700}
+    input[type="text"], input[type="email"], input[type="tel"], select, input[type="password"]{padding:12px 14px;border-radius:10px;border:1px solid rgba(255,255,255,0.04);background:rgba(255,255,255,0.02);color:var(--cream);font-size:15px;min-width:0}
+    .submit{background:linear-gradient(90deg,var(--accent),var(--accent-2));color:#2b1206;border:none;padding:14px 20px;border-radius:10px;font-weight:800;cursor:pointer;box-shadow:0 12px 36px rgba(217,106,47,0.08)}
+
+    @media (hover: hover) and (pointer: fine) {
+      .btn.primary:hover, .btn.ghost:hover { transform: translateY(-4px) scale(1.02); box-shadow:0 38px 120px rgba(197,84,43,0.09); }
+      .cta-small:hover, .mini-cta:hover { transform: translateY(-5px) scale(1.03); box-shadow:0 22px 56px rgba(197,84,43,0.08); }
+    }
+
+    /* modal, info, auth */
+    .modal, .auth-modal, #info-modal, .bottom-sheet {
+      position:fixed;left:0;right:0;top:0;bottom:0;display:flex;align-items:center;justify-content:center;background:rgba(3,2,2,0.6);visibility:hidden;opacity:0;transition:opacity .18s, visibility .18s;z-index:2000;
+    }
+    .modal.open, .auth-modal.open, #info-modal.open, .bottom-sheet.open{visibility:visible;opacity:1}
+    .modal .box, .auth-modal .box, #info-modal .dialog { background:linear-gradient(180deg,#140f0e,#1a0f0d);padding:20px;border-radius:12px;color:#fff6ec;max-width:640px;width:92%;text-align:center;box-shadow:0 30px 80px rgba(0,0,0,0.7) }
+    /* Make info-modal content left aligned (user request) */
+    #info-modal .dialog, #info-modal .content { text-align:left; }
+    #info-modal .dialog{width:min(920px,96%);max-height:86vh;overflow:auto;border-radius:12px;padding:18px;border:1px solid rgba(255,255,255,0.04);box-shadow:0 30px 120px rgba(0,0,0,0.8)}
+    #info-modal header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-bottom:8px;border-bottom:1px solid rgba(255,255,255,0.03)}
+    #info-modal .content{padding-top:12px;color:var(--muted);font-size:15px;line-height:1.6}
+
+    .toast { position: fixed; right: 18px; bottom: 18px; background: linear-gradient(180deg,#4a2a18,#3b2216); color: var(--cream); padding:12px 16px; border-radius:10px; box-shadow: 0 20px 60px rgba(0,0,0,0.6); z-index: 3000; transform: translateY(20px); opacity: 0; transition: all .36s ease; }
+    .toast.show { transform: translateY(0); opacity: 1; }
+    .sticky-cta{position:fixed;left:50%;transform:translateX(-50%);bottom:18px;background:linear-gradient(90deg,var(--accent),var(--accent-2));color:#2b1206;padding:12px 18px;border-radius:999px;box-shadow:0 20px 60px rgba(217,106,47,0.12);display:none;z-index:2100;font-weight:800}
+
+    /* auth box styles */
+    .auth-box { width:420px; max-width:92%; padding:20px; border-radius:14px; background:linear-gradient(180deg,#181818,#202020); border:1px solid rgba(255,255,255,0.06); box-shadow:0 36px 140px rgba(0,0,0,0.8); }
+    .auth-header { display:flex; align-items:center; gap:12px; margin-bottom:14px; justify-content:space-between; }
+    .auth-hero { display:flex; gap:12px; align-items:center; }
+    .avatar { width:44px; height:44px; border-radius:10px; background:linear-gradient(90deg,var(--accent),var(--accent-2)); display:grid; place-items:center; color:#2b1206; font-weight:900; font-size:16px; }
+    .auth-row{display:flex;flex-direction:column;gap:12px;margin-top:6px}
+    .auth-row input{padding:12px;border-radius:10px;border:1px solid rgba(255,255,255,0.06);background:rgba(255,255,255,0.03);color:var(--cream);font-size:15px}
+    .close-x{ background:transparent; border:1px solid rgba(255,255,255,0.08); color:var(--cream); padding:8px 12px; border-radius:10px; cursor:pointer; font-size:14px; }
+    .field-row{ position:relative; display:flex; align-items:center; gap:12px; }
+    .show-pass{ position:absolute; right:12px; top:50%; transform:translateY(-50%); cursor:pointer; background:transparent; border:none; color:var(--muted); font-weight:700; font-size:14px; }
+
+    .error-msg{ color:#ffb3a2; font-size:14px; min-height:20px; }
+
+    /* UPDATED: reduced gap and aligned to right so buttons are close */
+    .auth-actions-row{ display:flex; gap:8px; align-items:center; justify-content:flex-end; margin-top:8px; }
+    .auth-actions-row .left { flex:0 0 auto; }
+    .auth-actions-row .right { flex:0 0 auto; }
+
+    .small-muted { font-size:13px; color:var(--muted); margin-top:12px; display:flex; gap:8px; align-items:center; }
+
+    @media (max-width:980px){
+      .section.content{flex-direction:column;padding:38px 0 120px}
+      .card{grid-template-columns:1fr;gap:12px}
+      .info-mini{position:static;width:100%;min-height:160px}
+      .mockup-wrap{display:none}
+      .btn{padding:14px 22px;font-size:15px}
+      .hero-top-actions{right:12px;top:10px}
+    }
+    @media (prefers-reduced-motion: reduce){
+      .mock-card, .card, .info-mini, .hero .btn, .start-work, .decor-wrap { transition: none !important; animation: none !important; transform: none !important; }
+    }
+
+    /* focus */
+    .card:focus { outline: 3px solid rgba(224,154,70,0.12); outline-offset:6px; border-radius:14px }
+    .mini-cta:focus, .cta-small:focus, .btn:focus, .close-x:focus { box-shadow: 0 8px 30px rgba(224,154,70,0.12); }
+
+  </style>
+</head>
+<body>
+
+  <!-- Icons -->
+  <svg id="icons" aria-hidden="true" focusable="false">
+    <symbol id="icon-checklist" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" d="M9 11.5L11.5 14L15.5 9"/><rect x="3.5" y="3.5" width="17" height="17" rx="3" stroke="currentColor" stroke-width="1.2" fill="none"></rect></symbol>
+    <symbol id="icon-shield" viewBox="0 0 24 24"><path stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" d="M12 3l7 3v5c0 4-3 8-7 9-4-1-7-5-7-9V6l7-3z" fill="none"/></symbol>
+    <symbol id="icon-route" viewBox="0 0 24 24"><path d="M4 20c0-4 4-7 8-7s8 3 8 7" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" fill="none"/><circle cx="6" cy="12" r="1.6" fill="currentColor"/><circle cx="18" cy="17" r="1.6" fill="currentColor"/></symbol>
+    <symbol id="icon-automation" viewBox="0 0 24 24"><path d="M12 8v8M8 12h8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="0.9" fill="none"/></symbol>
+    <symbol id="icon-analytics" viewBox="0 0 24 24"><rect x="4" y="9" width="3" height="10" rx="1" fill="currentColor"></rect><rect x="10.5" y="5" width="3" height="14" rx="1" fill="currentColor"></rect><rect x="17" y="2" width="3" height="17" rx="1" fill="currentColor"></rect></symbol>
+    <symbol id="icon-play" viewBox="0 0 24 24"><path d="M7 5v14l12-7z" fill="currentColor"></path></symbol>
+    <symbol id="icon-paper-plane" viewBox="0 0 24 24"><path d="M2 12l20-9-9 20-3-7-8-4z" stroke="currentColor" stroke-width="0.8" fill="none" stroke-linejoin="round"></path></symbol>
+  </svg>
+
+  <div class="decor-wrap" aria-hidden="true">
+    <div class="orb one" id="orb1"></div>
+    <div class="orb two" id="orb2"></div>
+    <div class="orb three" id="orb3"></div>
+  </div>
+
+  <!-- HERO -->
+  <section class="panel center hero" aria-labelledby="hero-title">
+    <div class="hero-inner">
+      <!-- top-right with Login + Register (profile removed as requested) -->
+      <div class="hero-top-actions" role="region" aria-label="Управление аккаунтом">
+        <button id="btn-login" class="btn alt" aria-haspopup="dialog" aria-controls="login-modal">Вход</button>
+        <button id="btn-register" class="btn primary" aria-controls="start-work">Регистрация</button>
+      </div>
+
+      <div class="hero-grid">
+        <div>
+          <h1 id="hero-title"><span class="company-name">OrderPilot</span><br>автоматизация заказов — тёплая, понятная, прибыльная</h1>
+
+          <div class="strap">
+            Собирайте заказы из всех каналов, валидируйте на лету и направляйте в нужный поток — меньше ручной работы, меньше возвратов и прозрачная аналитика для роста выручки.
+          </div>
+
+          <div class="underline" aria-hidden="true"></div>
+
+          <div class="hero-ctas" role="group" aria-label="Основные действия">
+            <button class="btn primary" id="hero-start">
+              <svg class="icon" aria-hidden="true"><use href="#icon-play"></use></svg>
+              Начать бесплатно
+            </button>
+            <button class="btn ghost" id="hero-demo">
+              <svg class="icon" aria-hidden="true"><use href="#icon-paper-plane"></use></svg>
+              Запросить демо
+            </button>
+          </div>
+
+        </div>
+
+        <!-- Mockup carousel -->
+        <div class="mockup-wrap" aria-hidden="true">
+          <div class="mock-stack" id="mock-stack" aria-hidden="true">
+            <div class="mock-card" id="mock-0"><div class="mock-top"><div class="left">—</div><div class="mock-status">—</div></div><div class="mock-lines"></div></div>
+            <div class="mock-card" id="mock-1"><div class="mock-top"><div class="left">—</div><div class="mock-status">—</div></div><div class="mock-lines"></div></div>
+            <div class="mock-card" id="mock-2"><div class="mock-top"><div class="left">—</div><div class="mock-status">—</div></div><div class="mock-lines"></div></div>
+            <div class="mock-card" id="mock-3"><div class="mock-top"><div class="left">—</div><div class="mock-status">—</div></div><div class="mock-lines"></div></div>
+            <div class="mock-card" id="mock-4"><div class="mock-top"><div class="left">—</div><div class="mock-status">—</div></div><div class="mock-lines"></div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <main>
+    <section class="section content" id="steps-section" aria-label="steps">
+      <div class="column left">
+        <!-- Card 1 -->
+        <article class="card" data-step="1" aria-labelledby="step1-title" tabindex="0">
+          <div class="left-main">
+            <div class="card-head" style="display:flex;gap:12px;align-items:center">
+              <div class="lead-icon" data-scroll-to-register aria-hidden="true" title="Начать пробный">
+                <svg aria-hidden="true"><use href="#icon-checklist"></use></svg>
+              </div>
+              <div>
+                <div class="kicker">Step 1 / 5</div>
+                <h2 id="step1-title">Единый поток заказов — всё в одном месте</h2>
+              </div>
+            </div>
+
+            <p>Подключаем сайт, маркетплейсы и мессенджеры в единый поток — операторы видят все заказы в одном интерфейсе, без лишних переключений.</p>
+            <ul>
+              <li>Нормализация данных: единые поля, SKU, валюты</li>
+              <li>Дедупликация: объединяем дубли автоматически</li>
+              <li>Приоритеты: VIP и срочные — обработка раньше</li>
+            </ul>
+            <div class="result"><div class="tick">✓</div><div class="value">Уменьшает ручную обработку до 60% уже на пилоте</div></div>
+            <div>
+              <!-- opens info modal; content left-aligned -->
+              <button class="cta-small" data-popup="connect" aria-label="Подробнее о подключении">
+                <svg class="icon" aria-hidden="true" style="width:18px;height:18px;"><use href="#icon-shield"></use></svg>
+                Узнать как подключить
+              </button>
+            </div>
+          </div>
+
+          <div class="info-mini g-blue">
+            <div class="icon-wrap" data-popup="connect" title="Попробовать триал">
+              <svg aria-hidden="true"><use href="#icon-paper-plane"></use></svg>
+            </div>
+            <div class="num" data-target="24">24/7</div>
+            <div class="meta">Непрерывный мониторинг</div>
+            <div class="desc">Система отслеживает статусы 24/7 и автоматически эскалирует критичные ошибки.</div>
+            <button class="mini-cta" data-popup="connect"><svg style="width:14px;height:14px;"><use href="#icon-paper-plane"></use></svg> Попробовать триал</button>
+          </div>
+        </article>
+
+        <!-- Card 2 -->
+        <article class="card" data-step="2" aria-labelledby="step2-title" tabindex="0">
+          <div class="left-main">
+            <div class="card-head" style="display:flex;gap:12px;align-items:center">
+              <div class="lead-icon" data-scroll-to-register aria-hidden="true" title="Узнать интеграцию">
+                <svg aria-hidden="true"><use href="#icon-shield"></use></svg>
+              </div>
+              <div>
+                <div class="kicker">Step 2 / 5</div>
+                <h2 id="step2-title">Проверка и валидация — меньше возвратов</h2>
+              </div>
+            </div>
+
+            <p>Адреса, оплата и наличие проверяются автоматически; проблемные заказы показываются оператору с подсказками и корректными вариантами.</p>
+            <ul>
+              <li>Гео-коррекция адресов и подсказки</li>
+              <li>Фильтр мошенничества и риск-оценка</li>
+              <li>Шаблоны ответов менеджеру для быстрого исправления</li>
+            </ul>
+            <div class="result"><div class="tick">✓</div><div class="value">Снижение возвратов и отказов — до 30%</div></div>
+            <div>
+              <button class="cta-small" data-popup="validation">
+                <svg class="icon" aria-hidden="true" style="width:18px;height:18px;"><use href="#icon-analytics"></use></svg>
+                Показать пример валидации
+              </button>
+            </div>
+          </div>
+
+          <div class="info-mini g-green">
+            <div class="icon-wrap" data-popup="validation" title="Узнать интеграцию">
+              <svg aria-hidden="true"><use href="#icon-route"></use></svg>
+            </div>
+            <div class="num" data-target="98">98%</div>
+            <div class="meta">% точность маршрутизации</div>
+            <div class="desc">Правила и ML-подсказки минимизируют ошибки назначения и повышают доставляемость.</div>
+            <button class="mini-cta" data-popup="validation"><svg style="width:14px;height:14px;"><use href="#icon-route"></use></svg> Узнать интеграцию</button>
+          </div>
+        </article>
+
+        <!-- Card 3 -->
+        <article class="card" data-step="3" aria-labelledby="step3-title" tabindex="0">
+          <div class="left-main">
+            <div class="card-head" style="display:flex;gap:12px;align-items:center">
+              <div class="lead-icon" data-scroll-to-register aria-hidden="true" title="Запросить кейс">
+                <svg aria-hidden="true"><use href="#icon-route"></use></svg>
+              </div>
+              <div>
+                <div class="kicker">Step 3 / 5</div>
+                <h2 id="step3-title">Маршрутизация на автопилоте</h2>
+              </div>
+            </div>
+
+            <p>Правила + ML-подсказки направляют заказ в нужный склад, к подходящему курьеру или оператору — экономим время и деньги на логистике.</p>
+            <ul>
+              <li>Оптимизация по зоне, весу и приоритету</li>
+              <li>Балансировка нагрузки между сменами</li>
+              <li>Интеграция с курьерами и FBO</li>
+            </ul>
+            <div class="result"><div class="tick">✓</div><div class="value">Экономия на доставке и повышение SLA</div></div>
+            <div>
+              <button class="cta-small" data-popup="routing">
+                <svg class="icon" aria-hidden="true" style="width:18px;height:18px;"><use href="#icon-route"></use></svg>
+                Посмотреть правила
+              </button>
+            </div>
+          </div>
+
+          <div class="info-mini g-purple">
+            <div class="icon-wrap" data-popup="routing" title="Запросить кейс">
+              <svg aria-hidden="true"><use href="#icon-checklist"></use></svg>
+            </div>
+            <div class="num" data-target="1200">1 200</div>
+            <div class="meta">Клиентов доверяют</div>
+            <div class="desc">Ритейл, D2C и B2B компании используют OrderPilot для стабильного потока заказов.</div>
+            <button class="mini-cta" data-popup="routing"><svg style="width:14px;height:14px;"><use href="#icon-checklist"></use></svg> Запросить кейс</button>
+          </div>
+        </article>
+
+        <!-- Card 4 -->
+        <article class="card" data-step="4" aria-labelledby="step4-title" tabindex="0">
+          <div class="left-main">
+            <div class="card-head" style="display:flex;gap:12px;align-items:center">
+              <div class="lead-icon" data-scroll-to-register aria-hidden="true" title="Ускорить процесс">
+                <svg aria-hidden="true"><use href="#icon-automation"></use></svg>
+              </div>
+              <div>
+                <div class="kicker">Step 4 / 5</div>
+                <h2 id="step4-title">Автоматизация задач и уведомлений</h2>
+              </div>
+            </div>
+
+            <p>Документы, треки, печать этикеток — всё генерируется по триггерам. Клиенты получают уведомления, логистика — готовые задания.</p>
+            <ul>
+              <li>Генерация счета и этикеток</li>
+              <li>SMS / Email / Telegram / Push</li>
+              <li>Автообработка возвратов и обмена</li>
+            </ul>
+            <div class="result"><div class="tick">✓</div><div class="value">Скорость обработки и прозрачность для клиента</div></div>
+            <div>
+              <button class="cta-small" data-popup="automation">
+                <svg class="icon" aria-hidden="true" style="width:18px;height:18px;"><use href="#icon-automation"></use></svg>
+                Как это работает
+              </button>
+            </div>
+          </div>
+
+          <div class="info-mini g-orange">
+            <div class="icon-wrap" data-popup="automation" title="Ускорить процесс">
+              <svg aria-hidden="true"><use href="#icon-automation"></use></svg>
+            </div>
+            <div class="num" data-target="40">40%</div>
+            <div class="meta">Сокращение времени обработки</div>
+            <div class="desc">Готовые шаблоны и автоматические сценарии ускоряют рутинные операции.</div>
+            <button class="mini-cta" data-popup="automation"><svg style="width:14px;height:14px;"><use href="#icon-automation"></use></svg> Ускорить процесс</button>
+          </div>
+        </article>
+
+        <!-- Card 5 -->
+        <article class="card" data-step="5" aria-labelledby="step5-title" tabindex="0">
+          <div class="left-main">
+            <div class="card-head" style="display:flex;gap:12px;align-items:center">
+              <div class="lead-icon" data-scroll-to-register aria-hidden="true" title="Начать пробный">
+                <svg aria-hidden="true"><use href="#icon-analytics"></use></svg>
+              </div>
+              <div>
+                <div class="kicker">Step 5 / 5</div>
+                <h2 id="step5-title">Аналитика и постоянная оптимизация</h2>
+              </div>
+            </div>
+
+            <p>Дашборды, сравнение SLA, обнаружение узких мест и персональные рекомендации — чтобы ROI от автоматизации рос месяц к месяцу.</p>
+            <ul>
+              <li>Время обработки, CR и уровень отказов</li>
+              <li>Рекомендации по автоматизации</li>
+              <li>Экспорт в BI и автоматические отчёты</li>
+            </ul>
+            <div class="result"><div class="tick">✓</div><div class="value">Окупаемость инвестиций уже в первые 3 месяца</div></div>
+            <div>
+              <button class="cta-small" data-popup="dashboard">
+                <svg class="icon" aria-hidden="true" style="width:18px;height:18px;"><use href="#icon-analytics"></use></svg>
+                Посмотреть дашборд
+              </button>
+            </div>
+          </div>
+
+          <div class="info-mini g-rose">
+            <div class="icon-wrap" data-popup="dashboard" title="Начать пробный">
+              <svg aria-hidden="true"><use href="#icon-play"></use></svg>
+            </div>
+            <div class="num" data-target="7">7</div>
+            <div class="meta">Дней пробного периода</div>
+            <div class="desc">Подключение и настройка пилота — персональная поддержка без привязки карты.</div>
+            <button class="mini-cta" data-popup="dashboard"><svg style="width:14px;height:14px;"><use href="#icon-play"></use></svg> Начать пробный</button>
+          </div>
+        </article>
+
+      </div>
+    </section>
+
+    <!-- Testimonials -->
+    <section class="testimonials" aria-label="testimonials">
+      <div class="test">
+        <p>OrderPilot помог нам избавиться от горы ручной рутинной обработки: за первый месяц мы сократили команду по обработке заказов на 2 человека и снизили ошибки на 48%.</p>
+        <div class="stars" aria-hidden="true"><div class="star">★</div><div class="star">★</div><div class="star">★</div><div class="star">★</div><div class="star">★</div></div>
+        <div class="by">— Елена, директор по e-commerce, «FreshMarket»</div>
+      </div>
+
+      <div class="test">
+        <p>Интеграция с нашей ERP заняла 3 дня, и уже через 2 недели исчезли задержки с отгрузками. Очень гибкие правила маршрутизации.</p>
+        <div class="stars" aria-hidden="true"><div class="star">★</div><div class="star">★</div><div class="star">★</div><div class="star">★</div><div class="star">★</div></div>
+        <div class="by">— Андрей, операционный директор, «ProRetail»</div>
+      </div>
+
+      <div class="test">
+        <p>Прозрачный дашборд и понятные уведомления — теперь логистика работает как часы. Отказы упали, клиенты довольны.</p>
+        <div class="stars" aria-hidden="true"><div class="star">★</div><div class="star">★</div><div class="star">★</div><div class="star">★</div><div class="star">★</div></div>
+        <div class="by">— Мария, Head of Logistics, «TechGadgets»</div>
+      </div>
+    </section>
+
+    <div style="height:8px;"></div>
+
+    <div class="start-work-wrap" id="start-work-wrap">
+      <section class="start-work" id="start-work" aria-labelledby="start-work-title">
+        <div class="start-left">
+          <h3 id="start-work-title">Готовы оживить обработку заказов?</h3>
+          <p>Оставьте контакты — менеджер подготовит быстрый пилот и подберёт интеграцию под ваши процессы. Настройка и сопровождение включены в пробный период.</p>
+          <div class="meta-note" style="color:var(--muted);margin-top:8px;font-family:Manrope">7-дневный триал • Без привязки карты • Персональная настройка</div>
+        </div>
+
+        <form class="start-form" id="start-form" novalidate>
+          <div style="display:flex;gap:12px;flex-wrap:wrap">
+            <div style="flex:1 1 240px">
+              <label class="input-label" for="sw-name">Имя</label>
+              <input id="sw-name" class="full" type="text" placeholder="Ваше имя" required aria-label="Имя" />
+              <div id="err-name" style="min-height:18px;color:#ffb3a2;font-size:13px" aria-live="polite"></div>
+            </div>
+
+            <div style="flex:1 1 320px">
+              <label class="input-label" for="sw-email">Email</label>
+              <input id="sw-email" class="full" type="email" placeholder="mail@company.com" required aria-label="Email" />
+              <div id="err-email" style="min-height:18px;color:#ffb3a2;font-size:13px" aria-live="polite"></div>
+            </div>
+          </div>
+
+          <div style="display:flex;gap:12px;margin-top:12px;flex-wrap:wrap">
+            <div style="flex:1 1 240px">
+              <label class="input-label" for="sw-phone">Телефон (опционально)</label>
+              <input id="sw-phone" class="full" type="tel" placeholder="+370 6XX XXX XXX" aria-label="Телефон" />
+            </div>
+            <div style="flex:1 1 320px">
+              <label class="input-label" for="sw-company">Компания</label>
+              <input id="sw-company" class="full" type="text" placeholder="Название компании" aria-label="Компания" />
+            </div>
+          </div>
+
+          <label style="display:flex;gap:10px;align-items:center;margin-top:14px"><input id="sw-consent" type="checkbox" checked aria-checked="true" /> Я согласен(-на) на обработку персональных данных</label>
+
+          <div style="display:flex;gap:12px;margin-top:16px;align-items:center">
+            <button class="submit" id="start-submit" type="submit">Начать работу</button>
+            <div class="small" id="form-note" aria-live="polite">Мы свяжемся в течение 24 часов</div>
+          </div>
+        </form>
+      </section>
+    </div>
+
+    <footer style="padding:28px 0 40px;color:var(--muted);display:flex;gap:18px;justify-content:space-between;flex-wrap:wrap;border-top:1px solid rgba(255,255,255,0.04)">
+      <div style="min-width:220px">
+        <h4 style="margin:0 0 8px;color:var(--cream)">OrderPilot</h4>
+        <div>Автоматизация заказов для e-commerce, D2C и B2B.</div>
+      </div>
+      <div style="min-width:220px">
+        <h4 style="margin:0 0 8px;color:var(--cream)">Навигация</h4>
+        <div><a href="#steps-section">Функции</a></div>
+        <div><a href="#start-work">Начать</a></div>
+      </div>
+      <div style="min-width:220px">
+        <h4 style="margin:0 0 8px;color:var(--cream)">Контакты</h4>
+        <div>support@orderpilot.example</div>
+        <div>+1 (000) 000-0000</div>
+      </div>
+      <div style="width:100%;text-align:center;margin-top:12px;color:rgba(255,246,238,0.6)">© 2025 OrderPilot. Все права защищены.</div>
+    </footer>
+  </main>
+
+  <!-- confirmation modal -->
+  <div class="modal" id="modal" role="dialog" aria-modal="true" aria-hidden="true">
+    <div class="box" id="modal-box">
+      <h4 id="modal-title">Спасибо — заявка принята</h4>
+      <p id="modal-text">Мы свяжемся с вами в течение 24 часов, чтобы согласовать пилот и подключение.</p>
+      <div style="margin-top:14px"><button class="btn primary" id="modal-close" style="padding:10px 14px;border-radius:10px">Закрыть</button></div>
+    </div>
+  </div>
+
+  <!-- info modal (content left-aligned) -->
+  <div id="info-modal" aria-hidden="true" role="dialog" aria-modal="true">
+    <div class="dialog" role="document" aria-labelledby="info-modal-title">
+      <header>
+        <h3 id="info-modal-title">—</h3>
+        <div><button class="close" id="info-modal-close" aria-label="Закрыть" style="background:transparent;border:1px solid rgba(255,255,255,0.06);padding:8px 10px;border-radius:8px;color:var(--cream);cursor:pointer">Закрыть</button></div>
+      </header>
+      <div class="content" id="info-modal-content" tabindex="0"></div>
+      <div style="display:flex;gap:10px;justify-content:flex-end;padding-top:12px">
+        <button class="btn primary" id="info-modal-cta" style="padding:10px 14px;border-radius:10px">Начать пробный</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- LOGIN modal (updated layout) -->
+  <div id="login-modal" class="auth-modal" role="dialog" aria-modal="true" aria-hidden="true" aria-labelledby="login-title">
+    <div class="auth-box" role="document" aria-live="polite">
+      <div class="auth-header">
+        <div class="auth-hero">
+          <div class="avatar">OP</div>
+          <div>
+            <div style="font-weight:800">Вход в OrderPilot</div>
+            <div style="font-size:13px;color:var(--muted)">Введите ваш email и пароль</div>
+          </div>
+        </div>
+        <button class="close-x" id="login-close" aria-label="Закрыть">✕</button>
+      </div>
+
+      <form id="login-form" class="auth-row" novalidate>
+        <!-- Email -->
+        <label style="display:block">
+          <div style="font-size:13px;color:var(--muted);margin-bottom:6px">Email</div>
+          <input id="login-email" type="email" placeholder="mail@company.com" aria-label="Email или логин" required style="width: 100%;">
+          <div id="err-login-email" class="error-msg" aria-live="polite"></div>
+        </label>
+
+        <!-- Password -->
+        <label style="display:block;position:relative">
+          <div style="font-size:13px;color:var(--muted);margin-bottom:6px">Пароль</div>
+          <div class="field-row">
+            <input id="login-pass" type="password" placeholder="Пароль" aria-label="Пароль" required style="width: 100%;">
+            <button type="button" id="toggle-pass" class="show-pass" aria-label="Показать пароль">Показать</button>
+          </div>
+          <div id="err-login-pass" class="error-msg" aria-live="polite"></div>
+        </label>
+
+        <div style="margin-top:8px;">
+          <label style="display:flex;align-items:center;gap:10px">
+            <input id="remember-me" type="checkbox" /> <span style="color:var(--muted);font-weight:700">Запомнить меня</span>
+          </label>
+        </div>
+
+        <div class="auth-actions-row" style="margin-top:10px;">
+          <div class="left">
+            <button type="button" id="forgot-btn" class="btn alt" style="padding:8px 12px; font-size:14px;">Забыли пароль?</button>
+          </div>
+          <div class="right">
+            <button type="submit" id="login-submit" class="btn primary" style="padding:8px 12px; font-size:14px;">Войти</button>
+          </div>
+        </div>
+
+        <div class="small-muted" style="justify-content:center;">
+          <span style="color:var(--muted)">Нет аккаунта?</span>
+          <button type="button" id="login-register" class="btn alt" style="padding:6px 10px; font-size:13px;">Зарегистрироваться</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Forgot password bottom-sheet -->
+  <div id="forgot-modal" class="bottom-sheet" role="dialog" aria-modal="true" aria-hidden="true" aria-labelledby="forgot-title">
+    <div class="sheet" role="document" style="width:min(560px,96%);margin:auto;background:linear-gradient(180deg,#140f0e,#1a0f0d);border-radius:12px;padding:16px;border:1px solid rgba(255,255,255,0.04);box-shadow:0 30px 120px rgba(0,0,0,0.7)">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <h4 id="forgot-title" style="margin:0">Восстановление пароля</h4>
+        <button class="close-x" id="forgot-close" aria-label="Закрыть">✕</button>
+      </div>
+
+      <div style="margin-top:12px">
+        <label class="input-label" style="display:block">Email для восстановления
+          <input id="forgot-email" type="email" placeholder="mail@company.com" style="width:100%;margin-top:8px;padding:10px;border-radius:8px;border:1px solid rgba(255,255,255,0.04);background:rgba(255,255,255,0.02);color:var(--cream)">
+        </label>
+        <div id="err-forgot-email" class="error-msg" style="margin-top:8px"></div>
+        <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:12px">
+          <button id="forgot-send" class="btn primary">Отправить письмо</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite">Заявка отправлена — спасибо!</div>
+  <button class="sticky-cta" id="sticky-cta">Начать бесплатно</button>
+
+  <!-- popup templates (hidden) -->
+  <div id="popup-templates" style="display:none">
+    <div id="connect">
+      <p><strong>Как подключаем каналы — кратко:</strong></p>
+      <ol>
+        <li><strong>Быстрая оценка:</strong> 15–30 минут — какие каналы и приоритеты.</li>
+        <li><strong>Подключение:</strong> сайт (API/webhook), маркетплейсы, мессенджеры и POS.</li>
+        <li><strong>Маппинг:</strong> сверка SKU, складов, полей доставки и оплат.</li>
+        <li><strong>Тесты:</strong> прогон 50–200 заказов, финальная правка правил.</li>
+        <li><strong>Пилот:</strong> 7 дней с персональным сопровождением.</li>
+      </ol>
+      <p><em>Типично: 24–72 часа для стандартного стека; сложные интеграции — до 7 дней.</em></p>
+    </div>
+
+    <div id="validation">
+      <p><strong>Пример валидации:</strong></p>
+      <p><em>До:</em></p>
+      <pre>Иван Петров, Лесная 1, кв.100, 80000</pre>
+      <p>Система обнаружила несоответствие индекса и предложила исправление оператору.</p>
+      <p><em>После:</em></p>
+      <pre>Иван Петров, ул. Лесная, д.1, кв.10, 80001</pre>
+      <p>Результат: меньше возвратов, меньше звонков в поддержку, быстрее отгрузки.</p>
+    </div>
+
+    <div id="routing">
+      <p><strong>Пример правил маршрутизации:</strong></p>
+      <ul>
+        <li>VIP → приоритетный склад → экспресс-курьер</li>
+        <li>Вес &gt; 10 кг → партнёрская фулфилмент-служба</li>
+        <li>Если склад недоступен → автоматический резерв и уведомление менеджера</li>
+      </ul>
+    </div>
+
+    <div id="automation">
+      <p><strong>Автоматизация — сценарий:</strong></p>
+      <ol>
+        <li>Заказ принят → накладная + этикетка генерируются автоматически.</li>
+        <li>Оплата подтверждена → статус "К отгрузке".</li>
+        <li>Трекинг отправлен клиенту, логистика получает задание со всеми документами.</li>
+      </ol>
+    </div>
+
+    <div id="dashboard">
+      <p><strong>Что в дашборде:</strong></p>
+      <ul>
+        <li>Время обработки: median / p95</li>
+        <li>Доля отказов и причина</li>
+        <li>Отчёты по каналам и операторам, экспорт CSV/BI</li>
+      </ul>
+    </div>
+  </div>
+
+  <script>
+    /* -------------------------
+       Configuration (adjust endpoints)
+       ------------------------- */
+    const API_LOGIN = '/api/login';            // POST { email, password }
+    const API_RESET = '/api/password-reset';   // POST { email }
+    const API_LEAD  = '/api/lead';             // POST { name,email,phone,company }
+
+    gsap.registerPlugin(ScrollTrigger);
+
+    /* =========================
+       Mockup carousel & panels
+       ========================= */
+    (function mockCarousel(){
+      const mockData = [
+        { id: 'OP-10021', status: 'Новая', items: [{title:'Футболка Black', qty:1}, {title:'Шорты', qty:1}], badge: 'Новая' },
+        { id: 'OP-10022', status: 'Валидация', items: [{title:'Кофе в зернах', qty:2}], badge: 'Проверка адреса' },
+        { id: 'OP-10023', status: 'Готов к отгрузке', items: [{title:'Беспроводные наушники', qty:3}], badge: 'Отгрузка' },
+        { id: 'OP-10024', status: 'Отложен', items: [{title:'Плед', qty:1}], badge: 'Ожидание оплаты' },
+        { id: 'OP-10025', status: 'Экспресс', items: [{title:'Ремень кожаный', qty:2}], badge: 'Приоритет' }
+      ];
+
+      const cards = Array.from({length:5}, (_,i) => document.getElementById('mock-'+i));
+      let headIndex = 0;
+
+      function render() {
+        cards.forEach(c => { if(!c) return; gsap.killTweensOf(c); c.classList.remove('visible'); c.style.zIndex = 1; c.style.opacity = 0; });
+
+        for(let slot=0; slot<3; slot++){
+          const dataIndex = (headIndex + slot) % mockData.length;
+          const target = cards[slot];
+          const d = mockData[dataIndex];
+          if(!target) continue;
+          const title = `<div style="font-weight:700;color:var(--muted)">${d.id}</div>`;
+          const badge = `<div class="mock-status" style="font-size:12px;">${d.badge}</div>`;
+          const lines = d.items.map(it => `<div class="line" style="display:flex;justify-content:space-between"><div style="display:flex;gap:10px;align-items:center"><span class="dot"></span><span>${it.title}</span></div><div>${it.qty} шт</div></div>`).join('');
+          target.querySelector('.mock-top').innerHTML = `<div class="left">${title}</div><div>${badge}</div>`;
+          target.querySelector('.mock-lines').innerHTML = lines;
+
+          if(slot===0){
+            target.style.zIndex = 30;
+            gsap.to(target, { duration:0.6, opacity:1, scale:1, rotation:0, x:0, y:-8, ease:'power3.out' });
+            target.classList.add('visible');
+          } else if(slot===1){
+            target.style.zIndex = 20;
+            gsap.to(target, { duration:0.6, opacity:0.98, scale:0.96, rotation:-3, x:-28, y:6, ease:'power3.out' });
+            target.classList.add('visible');
+          } else {
+            target.style.zIndex = 10;
+            gsap.to(target, { duration:0.6, opacity:0.92, scale:0.92, rotation:4, x:34, y:18, ease:'power3.out' });
+            target.classList.add('visible');
+          }
+        }
+
+        for(let rest=3; rest<cards.length; rest++){
+          const target = cards[rest];
+          if(!target) continue;
+          gsap.to(target, { duration:0.6, opacity:0, scale:0.88, rotation:0, x:0, y:40, ease:'power3.out' });
+          target.classList.remove('visible');
+        }
+      }
+
+      render();
+      let interval = setInterval(() => { headIndex = (headIndex + 1) % mockData.length; render(); }, 2800);
+
+      const stack = document.getElementById('mock-stack');
+      if(stack && !window.matchMedia('(pointer: coarse)').matches){
+        stack.addEventListener('mouseenter', () => clearInterval(interval));
+        stack.addEventListener('mouseleave', () => {
+          interval = setInterval(() => { headIndex = (headIndex + 1) % mockData.length; render(); }, 2800);
+        });
+      }
+    })();
+
+    (function panelsAndNumbers(){
+      const contentSection = document.getElementById('steps-section');
+      function cards(){ return gsap.utils.toArray('.column.left .card', contentSection); }
+      function animateNumber(el){
+        if(!el) return;
+        const rawAttr = el.dataset.target || '0';
+        const numeric = Number(String(rawAttr).replace(/[^\d.-]+/g,'')) || 0;
+        if(el.dataset.animated === "true") return;
+        el.dataset.animated = "true";
+        const obj = { value: 0 };
+        gsap.to(obj, {
+          value: numeric,
+          duration: 0.9,
+          ease: 'power1.out',
+          onUpdate: function(){
+            const v = Math.round(obj.value);
+            el.textContent = (v >= 1000 ? new Intl.NumberFormat().format(v) : String(v)) + (String(rawAttr).includes('%') ? '%' : '');
+          }
+        });
+      }
+      function resetAnimatedBelow(idx){
+        const _cards = cards();
+        _cards.forEach((c, i) => {
+          if(i > idx){
+            const n = c.querySelector('.info-mini .num');
+            if(n) n.dataset.animated = "false";
+          }
+        });
+      }
+      function updateStates(activeIndex){
+        const _cards = cards();
+        _cards.forEach((c, i) => {
+          const info = c.querySelector('.info-mini');
+          if(!info) return;
+          info.classList.remove('above','active','below');
+          if(i < activeIndex) info.classList.add('above');
+          else if(i === activeIndex) info.classList.add('active');
+          else info.classList.add('below');
+        });
+        const activeCard = _cards[activeIndex];
+        if(activeCard){
+          const numEl = activeCard.querySelector('.info-mini .num');
+          animateNumber(numEl);
+        }
+        resetAnimatedBelow(activeIndex);
+      }
+      function createTriggers(){
+        const _cards = cards();
+        _cards.forEach((c, i) => {
+          ScrollTrigger.create({
+            trigger: c,
+            start: 'top center',
+            end: 'bottom center',
+            onEnter: () => updateStates(i),
+            onEnterBack: () => updateStates(i),
+          });
+        });
+      }
+      function getIndexClosestToViewportCenter(){
+        const _cards = cards();
+        const centerY = window.innerHeight / 2;
+        let best = 0;
+        let bestDist = Infinity;
+        _cards.forEach((c, i) => {
+          const rect = c.getBoundingClientRect();
+          const cardCenter = rect.top + rect.height/2;
+          const dist = Math.abs(cardCenter - centerY);
+          if(dist < bestDist){ bestDist = dist; best = i; }
+        });
+        return best;
+      }
+      window.addEventListener('load', () => {
+        cards().forEach(c => {
+          const n = c.querySelector('.info-mini .num');
+          if(n){
+            const t = Number(String(n.dataset.target || n.textContent).replace(/[^\d.-]+/g,'')) || 0;
+            n.textContent = (t >= 1000 ? new Intl.NumberFormat().format(t) : String(t)) + (String(n.dataset.target || '').includes('%') ? '%' : '');
+            n.dataset.animated = "false";
+          }
+        });
+        gsap.utils.toArray('.column.left .card').forEach((card, i) => {
+          gsap.fromTo(card, { opacity: 0, y: 28 }, { opacity: 1, y: 0, duration: 0.8, delay: 0.06 * i, ease: 'power3.out' });
+        });
+        setTimeout(() => {
+          createTriggers();
+          updateStates(0);
+        }, 160);
+        const _cards = cards();
+        _cards.forEach((card, idx) => {
+          card.addEventListener('mouseenter', () => updateStates(idx));
+          card.addEventListener('focus', () => updateStates(idx), true);
+          card.addEventListener('mouseleave', () => {
+            const idx2 = getIndexClosestToViewportCenter();
+            updateStates(idx2);
+          });
+          card.addEventListener('blur', () => {
+            const idx2 = getIndexClosestToViewportCenter();
+            updateStates(idx2);
+          });
+        });
+      });
+    })();
+
+    gsap.to('#orb1', { x: 80, y: 20, rotate: 6, duration: 30, repeat: -1, yoyo:true, ease:'sine.inOut' });
+    gsap.to('#orb2', { x: -60, y: -30, rotate: -6, duration: 26, repeat: -1, yoyo:true, ease:'sine.inOut' });
+    gsap.to('#orb3', { x: 20, y: -10, rotate: 12, duration: 22, repeat: -1, yoyo:true, ease:'sine.inOut' });
+
+    gsap.fromTo('#hero-title', { y: 20, opacity:0 }, { y:0, opacity:1, duration:0.9, delay:0.18, ease:'power3.out' });
+    gsap.fromTo('.strap', { y: 16, opacity:0 }, { y:0, opacity:1, duration:0.9, delay:0.32, ease:'power3.out' });
+    gsap.fromTo('.underline', { scaleX:0, opacity:0 }, { scaleX:1, opacity:1, duration:1.2, delay:0.82, transformOrigin:'left center', ease:'power2.out' });
+    gsap.fromTo('.hero-ctas .btn', { y: 10, opacity:0 }, { y:0, opacity:1, duration:0.9, delay:0.66, stagger:0.08, ease:'power3.out' });
+
+    (function heroParallax(){
+      const stack = document.querySelector('.mock-stack');
+      if(!stack) return;
+      if(window.matchMedia && window.matchMedia('(pointer: coarse)').matches) return;
+      function onMove(e){
+        const bounds = stack.getBoundingClientRect();
+        const cx = bounds.left + bounds.width/2;
+        const cy = bounds.top + bounds.height/2;
+        const dx = (e.clientX - cx) / bounds.width;
+        const dy = (e.clientY - cy) / bounds.height;
+        gsap.to(stack, { rotationX: -dy * 6, rotationY: dx * 8, transformPerspective:1000, duration:0.45, ease:'power3.out' });
+      }
+      stack.addEventListener('mousemove', onMove);
+      stack.addEventListener('mouseleave', () => gsap.to(stack, { rotationX:0, rotationY:0, duration:0.6, ease:'power3.out' }));
+    })();
+
+    /* -----------------------------
+       Forms, modals, toast helpers
+       ----------------------------- */
+    const startForm = document.getElementById('start-form');
+    const modal = document.getElementById('modal');
+    const modalClose = document.getElementById('modal-close');
+    const toastEl = document.getElementById('toast');
+
+    function showToast(text, ms = 4200){
+      toastEl.textContent = text || '';
+      toastEl.classList.add('show');
+      setTimeout(()=> toastEl.classList.remove('show'), ms);
+    }
+
+    function openModal(title, text){
+      document.getElementById('modal-title').innerText = title || 'Спасибо';
+      document.getElementById('modal-text').innerText = text || '';
+      modal.classList.add('open');
+      modal.setAttribute('aria-hidden','false');
+    }
+    modalClose.addEventListener('click', ()=> { modal.classList.remove('open'); modal.setAttribute('aria-hidden','true'); });
+    modal.addEventListener('click', (e)=> { if(e.target === modal) { modal.classList.remove('open'); modal.setAttribute('aria-hidden','true'); } });
+
+    startForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const name = document.getElementById('sw-name').value.trim();
+      const email = document.getElementById('sw-email').value.trim();
+      const consent = document.getElementById('sw-consent').checked;
+      document.getElementById('err-name').textContent = '';
+      document.getElementById('err-email').textContent = '';
+      if(!name || name.length < 2){ document.getElementById('err-name').textContent = 'Введите имя (минимум 2 символа)'; return; }
+      if(!email || !/^\S+@\S+\.\S+$/.test(email)){ document.getElementById('err-email').textContent = 'Введите корректный email'; return; }
+      if(!consent){ showToast('Требуется согласие на обработку данных'); return; }
+      showToast('Заявка отправлена — спасибо!');
+      openModal('Спасибо — заявка принята', 'Мы свяжемся с вами в течение 24 часов, чтобы согласовать пилот и подключение.');
+      document.getElementById('sw-phone').value = '';
+      document.getElementById('sw-company').value = '';
+      document.getElementById('form-note').textContent = 'Спасибо! Мы свяжемся в течение 24 часов';
+      // optionally: send to API_LEAD via fetch
+      /*
+      fetch(API_LEAD, { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({name,email,phone:document.getElementById('sw-phone').value,company:document.getElementById('sw-company').value}) })
+        .then(r=>r.json()).then(d=>console.log('lead saved',d)).catch(e=>console.warn(e));
+      */
+    });
+
+    // hero CTA behaviours: scroll to registration
+    document.getElementById('hero-start').addEventListener('click', ()=> {
+      document.querySelector('.start-work-wrap').scrollIntoView({ behavior: 'smooth', block: 'center' });
+      setTimeout(()=> document.getElementById('sw-name')?.focus(), 700);
+    });
+    document.getElementById('hero-demo').addEventListener('click', ()=> {
+      document.querySelector('.start-work-wrap').scrollIntoView({ behavior: 'smooth', block: 'center' });
+      setTimeout(()=> document.getElementById('sw-name')?.focus(), 700);
+    });
+
+    // sticky CTA mobile
+    const sticky = document.getElementById('sticky-cta');
+    window.addEventListener('scroll', ()=> {
+      if(window.innerWidth <= 720){
+        if(window.scrollY > 320) sticky.style.display = 'inline-block'; else sticky.style.display = 'none';
+      }
+    });
+    sticky.addEventListener('click', ()=> document.querySelector('.start-work-wrap').scrollIntoView({ behavior: 'smooth', block: 'center' }));
+
+    /* -----------------------------
+       Info modal popups (left aligned content)
+       ----------------------------- */
+    const infoModal = document.getElementById('info-modal');
+    const infoTitle = document.getElementById('info-modal-title');
+    const infoContent = document.getElementById('info-modal-content');
+    const infoClose = document.getElementById('info-modal-close');
+    const infoCTA = document.getElementById('info-modal-cta');
+    const templates = document.getElementById('popup-templates');
+
+    const popupMap = {
+      'connect': { title: 'Как подключить OrderPilot', tpl: 'connect' },
+      'validation': { title: 'Пример валидации заказа', tpl: 'validation' },
+      'routing': { title: 'Правила маршрутизации', tpl: 'routing' },
+      'automation': { title: 'Автоматизация задач', tpl: 'automation' },
+      'dashboard': { title: 'Дашборд и отчетность', tpl: 'dashboard' }
+    };
+
+    function openInfoModal(key){
+      const map = popupMap[key];
+      if(!map) return;
+      const tpl = templates.querySelector('#' + map.tpl);
+      infoTitle.innerText = map.title;
+      infoContent.innerHTML = tpl ? tpl.innerHTML : '<p>Информация недоступна.</p>';
+      infoModal.classList.add('open');
+      infoModal.setAttribute('aria-hidden','false');
+      gsap.fromTo('#info-modal .dialog', { y:24, opacity:0, scale:0.995 }, { y:0, opacity:1, scale:1, duration:0.32, ease:'power3.out' });
+      setTimeout(()=> infoContent.focus(), 160);
+    }
+
+    function closeInfoModal(){ infoModal.classList.remove('open'); infoModal.setAttribute('aria-hidden','true'); }
+
+    // Primary handler for elements that explicitly open a popup via data-popup
+    document.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-popup]');
+      if(!btn) return;
+      const key = btn.getAttribute('data-popup');
+      openInfoModal(key);
+    });
+
+    infoClose.addEventListener('click', closeInfoModal);
+    infoModal.addEventListener('click', (e) => { if(e.target === infoModal) closeInfoModal(); });
+    infoCTA.addEventListener('click', () => {
+      closeInfoModal();
+      document.querySelector('.start-work-wrap').scrollIntoView({ behavior: 'smooth', block: 'center' });
+      setTimeout(()=> document.getElementById('sw-name')?.focus(), 700);
+    });
+
+    // universal click -> scroll-to-registration + gentle vertical pulse
+    // BUT skip elements that have data-popup (we want them to open popup instead)
+    function scrollToRegisterAndPulse(el){
+      const target = document.querySelector('.start-work-wrap');
+      if(!target) return;
+      target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      setTimeout(()=> { const nameField = document.getElementById('sw-name'); if(nameField) nameField.focus(); }, 650);
+      if(el) gsap.fromTo(el, { y:0 }, { y:-8, duration:0.12, yoyo:true, repeat:1, ease:'power1.inOut' });
+    }
+
+    document.addEventListener('click', (e) => {
+      // ignore clicks on elements that are meant to open popups
+      if(e.target.closest('[data-popup]')) return;
+
+      const lead = e.target.closest('.lead-icon');
+      if(lead){ e.preventDefault(); scrollToRegisterAndPulse(lead); return; }
+      const wrap = e.target.closest('.icon-wrap');
+      if(wrap){ e.preventDefault(); scrollToRegisterAndPulse(wrap); return; }
+      const mini = e.target.closest('.mini-cta');
+      if(mini){ e.preventDefault(); scrollToRegisterAndPulse(mini); return; }
+    });
+
+    // reduced motion fallback
+    if(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches){
+      document.querySelectorAll('*').forEach(n => { n.style.transition = 'none'; n.style.animation = 'none'; })
+    }
+
+    /* -----------------------------
+       AUTH: Login & Forgot (with fetch + error handling)
+       ----------------------------- */
+    const btnRegister = document.getElementById('btn-register');
+    const btnLogin = document.getElementById('btn-login');
+    const loginModal = document.getElementById('login-modal');
+    const loginCloseBtn = document.getElementById('login-close');
+    const loginForm = document.getElementById('login-form');
+    const forgotBtn = document.getElementById('forgot-btn');
+    const forgotModal = document.getElementById('forgot-modal');
+    const forgotClose = document.getElementById('forgot-close');
+    const forgotSend = document.getElementById('forgot-send');
+    const loginRegister = document.getElementById('login-register');
+    const togglePass = document.getElementById('toggle-pass');
+
+    // Register button -> scroll to registration form
+    btnRegister.addEventListener('click', (e) => {
+      e.preventDefault();
+      document.querySelector('.start-work-wrap').scrollIntoView({ behavior: 'smooth', block: 'center' });
+      setTimeout(()=> document.getElementById('sw-name')?.focus(), 700);
+    });
+
+    // Open login modal
+    btnLogin.addEventListener('click', (e) => {
+      e.preventDefault();
+      loginModal.classList.add('open');
+      loginModal.setAttribute('aria-hidden','false');
+      setTimeout(()=> document.getElementById('login-email')?.focus(), 120);
+    });
+
+    // Close login modal
+    loginCloseBtn.addEventListener('click', () => {
+      loginModal.classList.remove('open');
+      loginModal.setAttribute('aria-hidden','true');
+    });
+    loginModal.addEventListener('click', (e) => { if(e.target === loginModal) { loginModal.classList.remove('open'); loginModal.setAttribute('aria-hidden','true'); } });
+
+    // Toggle password visibility
+    togglePass.addEventListener('click', (e) => {
+      e.preventDefault();
+      const pass = document.getElementById('login-pass');
+      if(pass.type === 'password'){ pass.type = 'text'; togglePass.textContent = 'Скрыть'; }
+      else { pass.type = 'password'; togglePass.textContent = 'Показать'; }
+      pass.focus();
+    });
+
+    // Forgot modal open/close
+    forgotBtn.addEventListener('click', (e) => {
+      e.preventDefault();
+      loginModal.classList.remove('open');
+      loginModal.setAttribute('aria-hidden','true');
+      forgotModal.classList.add('open');
+      forgotModal.setAttribute('aria-hidden','false');
+      setTimeout(()=> document.getElementById('forgot-email')?.focus(), 120);
+    });
+    forgotClose.addEventListener('click', () => { forgotModal.classList.remove('open'); forgotModal.setAttribute('aria-hidden','true'); });
+    forgotModal.addEventListener('click', (e) => { if(e.target === forgotModal) { forgotModal.classList.remove('open'); forgotModal.setAttribute('aria-hidden','true'); } });
+
+    // Pressing "Зарегистрироваться" -> scroll to start form
+    loginRegister.addEventListener('click', (e) => {
+      e.preventDefault();
+      loginModal.classList.remove('open');
+      loginModal.setAttribute('aria-hidden','true');
+      document.querySelector('.start-work-wrap').scrollIntoView({ behavior: 'smooth', block: 'center' });
+      setTimeout(()=> document.getElementById('sw-name')?.focus(), 700);
+    });
+
+    // Login submit with fetch + error handling
+    loginForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      // clear errors
+      document.getElementById('err-login-email').textContent = '';
+      document.getElementById('err-login-pass').textContent = '';
+
+      const email = document.getElementById('login-email').value.trim();
+      const password = document.getElementById('login-pass').value;
+      const remember = document.getElementById('remember-me').checked;
+
+      let ok = true;
+      if(!email || !/^\S+@\S+\.\S+$/.test(email)){ document.getElementById('err-login-email').textContent = 'Введите корректный email'; ok = false; }
+      if(!password || password.length < 6){ document.getElementById('err-login-pass').textContent = 'Пароль минимум 6 символов'; ok = false; }
+      if(!ok) return;
+
+      const submitBtn = document.getElementById('login-submit');
+      const originalText = submitBtn.textContent;
+      submitBtn.disabled = true;
+      submitBtn.textContent = 'Вход...';
+
+      try {
+        const resp = await fetch(API_LOGIN, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email, password })
+        });
+
+        if(!resp.ok){
+          // Try to parse server message
+          let data = null;
+          try { data = await resp.json(); } catch(e){ /* ignore parse errors */ }
+          const message = data?.message || `Ошибка сервера (${resp.status})`;
+          document.getElementById('err-login-email').textContent = message;
+          showToast('Ошибка входа: ' + message);
+        } else {
+          const data = await resp.json().catch(()=>({ success:true }));
+          if(data && data.success){
+            loginForm.reset();
+            loginModal.classList.remove('open');
+            loginModal.setAttribute('aria-hidden','true');
+            showToast(data.message || 'Успешный вход.');
+            if(data.token && remember){
+              try { localStorage.setItem('op_token', data.token); } catch(e){ /* ignore */ }
+            }
+            if(data.redirect) location.href = data.redirect;
+          } else {
+            const message = data?.message || 'Не удалось войти';
+            document.getElementById('err-login-email').textContent = message;
+            showToast('Ошибка входа: ' + message);
+          }
+        }
+      } catch(err){
+        console.error('Login fetch error:', err);
+        document.getElementById('err-login-email').textContent = 'Сеть недоступна. Попробуйте позже.';
+        showToast('Не удалось связаться с сервером. Проверьте соединение.');
+      } finally {
+        submitBtn.disabled = false;
+        submitBtn.textContent = originalText;
+      }
+    });
+
+    // Forgot send handler (email reset)
+    forgotSend.addEventListener('click', async (e) => {
+      e.preventDefault();
+      const emailInput = document.getElementById('forgot-email');
+      const errBox = document.getElementById('err-forgot-email');
+      errBox.textContent = '';
+      const mail = emailInput.value.trim();
+      if(!mail || !/^\S+@\S+\.\S+$/.test(mail)){ errBox.textContent = 'Введите корректный email'; return; }
+
+      const oldText = forgotSend.textContent;
+      forgotSend.disabled = true;
+      forgotSend.textContent = 'Отправляем...';
+
+      try {
+        const resp = await fetch(API_RESET, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email: mail })
+        });
+        if(!resp.ok){
+          let data = null;
+          try { data = await resp.json(); } catch(e){ }
+          const m = data?.message || `Ошибка сервера (${resp.status})`;
+          errBox.textContent = m;
+          showToast(m);
+        } else {
+          const data = await resp.json().catch(()=>({ success:true, message:'Письмо отправлено' }));
+          if(data.success){
+            forgotModal.classList.remove('open');
+            forgotModal.setAttribute('aria-hidden','true');
+            showToast(data.message || 'Письмо для восстановления отправлено.');
+          } else {
+            const m = data?.message || 'Не удалось отправить письмо';
+            errBox.textContent = m;
+            showToast(m);
+          }
+        }
+      } catch(err){
+        console.error('Reset fetch error:', err);
+        errBox.textContent = 'Не удалось связаться с сервером';
+        showToast('Сервис восстановления недоступен.');
+      } finally {
+        forgotSend.disabled = false;
+        forgotSend.textContent = oldText;
+      }
+    });
+
+    /* Accessibility: ESC closes modals */
+    document.addEventListener('keydown', (e) => {
+      if(e.key === 'Escape'){
+        if(loginModal.classList.contains('open')) { loginModal.classList.remove('open'); loginModal.setAttribute('aria-hidden','true'); }
+        if(forgotModal.classList.contains('open')) { forgotModal.classList.remove('open'); forgotModal.setAttribute('aria-hidden','true'); }
+        if(infoModal.classList.contains('open')) { closeInfoModal(); }
+        if(modal.classList.contains('open')) { modal.classList.remove('open'); modal.setAttribute('aria-hidden','true'); }
+      }
+    });
+
+  </script>
+</body>
+</html>
